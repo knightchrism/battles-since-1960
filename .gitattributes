@@ -1,0 +1,9 @@
+*.sh text eol=lf
+*.sld text eol=lf
+*.yml text eol=lf
+
+*.csv -text
+*.gpkg binary
+*.jpg binary
+*.png binary
+*.wasm binary

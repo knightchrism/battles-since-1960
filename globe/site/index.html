@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Battles Since 1960 - 3D globe</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>window.CESIUM_BASE_URL = 'vendor/cesium-1.147.0/';</script>
+  <script src="vendor/cesium-1.147.0/Cesium.js"></script>
+  <link rel="stylesheet" href="vendor/cesium-1.147.0/Widgets/widgets.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%226%22 fill=%22%23d62728%22/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="cesiumContainer"></div>
+
+<aside id="panel">
+  <header>
+    <h1>Battles Since 1960</h1>
+    <button id="collapse" title="Hide panel">&#x2039;</button>
+  </header>
+  <nav id="tabs"><button class="tab active" data-tab="tabBattles">Battles &amp; layers</button><button class="tab" data-tab="tabOakoc">OAKOC Analyze</button></nav>
+  <div id="panelBody">
+  <div id="tabBattles" class="tabpane">
+    <section>
+      <h2>Base map</h2>
+      <select id="basemap"></select>
+    </section>
+
+    <section>
+      <h2>Terrain</h2>
+      <label class="row"><input type="checkbox" id="terrainOn" checked> 3D terrain (AWS Terrain Tiles)</label>
+      <label class="row">Vertical exaggeration <b id="exagVal">2.0&times;</b></label>
+      <input type="range" id="exag" min="1" max="10" step="0.5" value="2">
+      <div id="terrainStatus" class="muted">checking...</div>
+    </section>
+
+    <section>
+      <h2>GeoServer layers <span class="muted small">(milhist)</span></h2>
+      <label class="row"><input type="checkbox" id="pointsOn" checked> Battles - clustered points (WFS)</label>
+      <label class="row"><input type="checkbox" id="clusterOn" checked> Cluster points</label>
+      <div id="wmsLayers" class="muted">reading WMS capabilities...</div>
+    </section>
+
+    <section>
+      <h2>Filters</h2>
+      <div id="typeFilters" class="chips"></div>
+      <div class="grid2">
+        <label>From <select id="decFrom"></select></label>
+        <label>To <select id="decTo"></select></label>
+      </div>
+      <label>Conflict group <select id="group"><option value="">All</option></select></label>
+      <input id="search" type="search" placeholder="Search name or conflict...">
+      <div id="count" class="count">loading WFS...</div>
+      <button id="reset" class="link">Reset filters</button>
+    </section>
+
+    <section>
+      <h2>Fly to</h2>
+      <div id="presets" class="chips"></div>
+      <div id="selBox" class="muted">Click a point for details.</div>
+    </section>
+
+    <section class="small muted">
+      Data: Wikidata (CC0) via GeoServer; terrain/weather/UCDP attributes per dataset README.
+      Globe: CesiumJS 1.147 (Apache-2.0), no Cesium ion.
+    </section>
+  </div>
+  <div id="tabOakoc" class="tabpane" style="display:none">
+    <section class="caveat">
+      <b>Analyst tool, not an answer.</b> The tool does the arithmetic where you click; you do the analysis.
+      Elevation (Copernicus GLO-30, 2011-15), land cover (ESA WorldCover 2021) and OpenStreetMap are
+      <b>modern</b> data, not period-accurate (jungle cleared, cities grown, roads built).
+      Key terrain items are <b>candidates</b> - the analyst decides.
+    </section>
+    <section>
+      <h2>1. Point</h2>
+      <button id="okPick" class="btn wide">Click on the globe to set the point</button>
+      <div class="grid2">
+        <label>Lat <input id="okLat" type="number" step="0.00001"></label>
+        <label>Lon <input id="okLon" type="number" step="0.00001"></label>
+      </div>
+      <label>Battle / label <input id="okName" type="text" placeholder="(optional)"></label>
+      <div class="small muted">Tip: click a battle point while picking to prefill it.</div>
+    </section>
+    <section>
+      <h2>2. Parameters</h2>
+      <label class="row">Radius <b id="okRadV">5.0 km</b></label>
+      <input id="okRad" type="range" min="0.5" max="15" step="0.5" value="5">
+      <div class="grid2">
+        <label>Observer h (m) <input id="okObs" type="number" value="2" min="0" step="0.5"></label>
+        <label>Target h (m) <input id="okTgt" type="number" value="2" min="0" step="0.5"></label>
+      </div>
+      <div class="grid2">
+        <label>Observer at <select id="okObsAt"><option value="click">click point</option><option value="high">dominant high point</option></select></label>
+        <label>Mobility profile <select id="okProfile"><option value="mounted">mounted (doctrine slope)</option><option value="dismounted">dismounted (assumption)</option></select></label>
+      </div>
+      <details id="okThr"><summary>Thresholds (doctrine vs assumption)</summary><div id="okThrBody" class="small">loading...</div></details>
+      <button id="okRun" class="btn wide" disabled>Run OAKOC analysis</button>
+      <div id="okStatus" class="small muted"></div>
+    </section>
+    <section id="okResults" style="display:none">
+      <h2>3. Layers</h2>
+      <div id="okLayers"></div>
+      <h2 style="margin-top:8px">Numbers</h2>
+      <div id="okNumbers" class="small"></div>
+      <h2 style="margin-top:8px">Key terrain candidates <span class="muted">(analyst decides)</span></h2>
+      <div id="okKT" class="small"></div>
+      <h2 style="margin-top:8px">Avenues of approach (least-cost to the point)</h2>
+      <div id="okAA" class="small"></div>
+      <h2 style="margin-top:8px">Your assessment</h2>
+      <input id="okTitle" type="text" placeholder="Title">
+      <textarea id="okNotes" rows="4" placeholder="Notes: your OAKOC assessment, key/decisive terrain call, etc."></textarea>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <button id="okSave" class="btn">Save to PostGIS</button>
+        <a id="okGpkg" class="btn" href="#" download>GeoPackage</a>
+        <a id="okGeojson" class="btn" href="#" download>GeoJSON</a>
+        <button id="okClear" class="btn grey">Clear</button>
+      </div>
+      <div id="okSaveStatus" class="small muted"></div>
+      <div id="okSources" class="small muted" style="margin-top:6px"></div>
+    </section>
+    <section>
+      <details><summary class="small">Doctrine definitions used</summary><div id="okDefs" class="small"></div></details>
+    </section>
+  </div>
+  </div>
+</aside>
+<div id="toast"></div>
+<script src="app.js"></script>
+<script src="oakoc.js"></script>
+</body>
+</html>
